@@ -3,7 +3,7 @@ package logos
 
 import _ "embed"
 
-//go:embed freesync-logo-transparent.png
+//go:embed freesync-logo-white-on-dark.png
 var PNG []byte
 
 //go:embed freesync.icns
