@@ -9,7 +9,7 @@
     "strict": true,
     "skipLibCheck": true,
     "noEmit": true,
-    "paths": { "@/*": ["./src/*"] }
+    "paths": { "@/*": ["./src/*"], "@branding/*": ["../assets/logos/*"] }
   },
   "include": ["src", "vite.config.ts"]
 }

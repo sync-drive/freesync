@@ -1,7 +1,7 @@
 import { ROUTES } from "@/utils/constants";
 import { ArrowRight, HardDrive, Server, ServerCog } from "lucide-react";
 import { Link } from "react-router-dom";
-import mark from "@/assets/mark/freesync-logo-transparent.png";
+import mark from "@branding/freesync-logo-transparent.png";
 import { buttonVariants } from "@/components/ui/button";
 
 export function WelcomePage({ hasConnections }: { hasConnections: boolean }) {
@@ -11,7 +11,7 @@ export function WelcomePage({ hasConnections }: { hasConnections: boolean }) {
         <img
           src={mark}
           alt=""
-          className="mx-auto mb-6 size-12 object-contain dark:invert"
+          className="mx-auto mb-6 size-12 rounded-md object-contain dark:bg-white"
         />
         <h1 className="text-4xl font-semibold tracking-tight">
           Welcome to FreeSync

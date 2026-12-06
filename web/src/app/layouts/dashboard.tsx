@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import type { ReactNode } from "react";
-import mark from "@/assets/mark/freesync-logo-transparent.png";
+import mark from "@branding/freesync-logo-transparent.png";
 
 export function DashboardLayout({
   navigation,
@@ -20,7 +20,7 @@ export function DashboardLayout({
       </a>
       <aside className="dashboard-sidebar">
         <Link to="/" className="dashboard-brand">
-          <img src={mark} alt="" className="size-7 object-contain dark:invert" /> FreeSync
+          <img src={mark} alt="" className="size-7 rounded-md object-contain dark:bg-white" /> FreeSync
         </Link>
         {navigation && (
           <nav aria-label="Dashboard" className="dashboard-nav">

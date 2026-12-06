@@ -21,7 +21,9 @@ func MountWithContext(ctx context.Context, store MountStorage, writes *WriteConf
 	}
 	for letter := 'F'; letter <= 'Z'; letter++ {
 		if drives&(1<<(letter-'A')) == 0 {
-			return mount(ctx, store, string(letter)+":", "volname=FreeSync,uid=-1,gid=-1", "WinFsp", writes, cacheConfig, ready)
+			cleanup := brandWindowsDrive(string(letter))
+			defer cleanup()
+			return mount(ctx, store, string(letter)+":", "volname=FreeSync,ExactFileSystemName=FreeSync,uid=-1,gid=-1", "WinFsp", writes, cacheConfig, ready)
 		}
 	}
 	return errors.New("no available drive letter from F: through Z:")

@@ -83,6 +83,15 @@ func TestNativeMountRoundTrip(t *testing.T) {
 		case <-time.After(25 * time.Millisecond):
 		}
 	}
+	if runtime.GOOS == "darwin" {
+		icon, err := os.ReadFile(filepath.Join(root, ".VolumeIcon.icns"))
+		if err != nil {
+			t.Fatalf("read mounted volume icon: %v", err)
+		}
+		if len(icon) < 8 || string(icon[:4]) != "icns" {
+			t.Fatal("mounted volume icon is not an ICNS file")
+		}
+	}
 	name := filepath.Join(root+string(os.PathSeparator), "round-trip.txt")
 	if err := os.WriteFile(name, []byte("durable content"), 0o600); err != nil {
 		t.Fatal(err)
