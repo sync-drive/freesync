@@ -7,6 +7,15 @@
     <meta name="site-kind" content="software" />
     <meta name="description" content="View your FreeSync storage connection or shared drives and get mount instructions." />
     <title>FreeSync dashboard</title>
+    <script>
+      (() => {
+        const theme = localStorage.getItem("freesync-theme") || "system";
+        const dark = theme === "dark" ||
+          (theme === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.classList.toggle("dark", dark);
+        document.documentElement.style.colorScheme = dark ? "dark" : "light";
+      })();
+    </script>
     <script type="module">
       import mark from "@branding/freesync-logo-white-on-dark.png"
 

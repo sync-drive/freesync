@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import type { ReactNode } from "react";
 import mark from "@branding/freesync-logo-transparent.png";
+import { ThemeToggle } from "@/features/theme/theme-toggle";
 
 export function DashboardLayout({
   navigation,
@@ -20,7 +21,7 @@ export function DashboardLayout({
       </a>
       <aside className="dashboard-sidebar">
         <Link to="/" className="dashboard-brand">
-          <img src={mark} alt="" className="size-7 rounded-md object-contain dark:bg-white" /> FreeSync
+          <img src={mark} alt="" className="size-7 rounded-md object-contain dark:invert" /> FreeSync
         </Link>
         {navigation && (
           <nav aria-label="Dashboard" className="dashboard-nav">
@@ -30,7 +31,10 @@ export function DashboardLayout({
         {sidebarFooter && <div className="mt-auto">{sidebarFooter}</div>}
       </aside>
       <div className="dashboard-workspace">
-        <header className="dashboard-topbar">{title ?? "Dashboard"}</header>
+        <header className="dashboard-topbar justify-between gap-4">
+          <span>{title ?? "Dashboard"}</span>
+          <ThemeToggle />
+        </header>
         <main id="dashboard-main" tabIndex={-1} className="dashboard-main">
           {children}
         </main>
