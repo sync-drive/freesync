@@ -1,6 +1,7 @@
 <p align="center">
       <picture>
-        <img src="docs/images/freesync-logo.png" alt="freesync" >
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/freesync-logo-white-on-dark.png">
+        <img src="docs/images/freesync-logo-black-on-white.png" alt="FreeSync" width="120">
       </picture>
     </p>
 
