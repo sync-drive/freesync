@@ -1,7 +1,7 @@
 import { ROUTES } from "@/utils/constants";
 import { ArrowRight, HardDrive, Server, ServerCog } from "lucide-react";
 import { Link } from "react-router-dom";
-import mark from "@/assets/mark/freesync-logo-transparent.png";
+import mark from "@branding/freesync-logo-transparent.png";
 import { buttonVariants } from "@/components/ui/button";
 
 export function WelcomePage({ hasConnections }: { hasConnections: boolean }) {

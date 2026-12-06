@@ -1,5 +1,5 @@
 import type { ReactNode } from "react"
-import mark from "@/assets/mark/freesync-logo-transparent.png"
+import mark from "@branding/freesync-logo-transparent.png"
 
 export function OnboardingLayout({ children }: { children: ReactNode }) {
   return (

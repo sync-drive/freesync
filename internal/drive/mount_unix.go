@@ -24,10 +24,9 @@ func MountWithContext(ctx context.Context, store MountStorage, writes *WriteConf
 	if err != nil {
 		return err
 	}
-	if runtime.GOOS == "darwin" {
-		return mount(ctx, store, location, "volname=FreeSync,noappledouble", "macFUSE", writes, cacheConfig, ready)
-	}
-	return mount(ctx, store, location, "fsname=FreeSync", "FUSE 3", writes, cacheConfig, ready)
+	options, runtimeName, cleanup := brandedMount(ctx, location)
+	defer cleanup()
+	return mount(ctx, store, location, options, runtimeName, writes, cacheConfig, ready)
 }
 
 func mountDirectory() (string, error) {

@@ -1,7 +1,7 @@
 <p align="center">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="docs/images/freesync-logo-white-on-dark.png">
-        <img src="docs/images/freesync-logo-black-on-white.png" alt="FreeSync" width="120">
+        <source media="(prefers-color-scheme: dark)" srcset="assets/logos/freesync-logo-white-on-dark.png">
+        <img src="assets/logos/freesync-logo-black-on-white.png" alt="FreeSync" width="120">
       </picture>
     </p>
 
@@ -19,11 +19,11 @@ FreeSync turns storage you already control into a drive you can open in Finder, 
 
 **Dashboard** · Browsing a Cloudflare R2 connection in the Files view.
 
-![FreeSync dashboard showing folders and files in a Cloudflare S3 connection](docs/images/dashboard.png)
+![FreeSync dashboard showing folders and files in a Cloudflare S3 connection](assets/docs/dashboard.png)
 
 **macOS Finder** · Browsing the mounted FreeSync volume.
 
-![The FreeSync volume open in macOS Finder](docs/images/finder.png)
+![The FreeSync volume open in macOS Finder](assets/docs/finder.png)
 
 ## Installation
 
