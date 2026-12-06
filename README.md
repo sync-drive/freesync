@@ -13,7 +13,7 @@ FreeSync turns storage you already control into a drive you can open in Finder, 
 - Edit files on writable S3, Azure Blob, and managed mounts. FreeSync stages changes locally and uploads them in the background.
 - Share managed drives with read or write access, optional file history, and server backups.
 
-[Installation](#installation) · [First run](#first-run)
+[Installation](#installation) · [First run](#first-run) · [Contributing](#contributing)
 
 ## Screenshots
 
@@ -78,3 +78,9 @@ freesync drive mount
 In PowerShell, use `.\freesync.exe` in place of `freesync`. Open `~/FreeSync` on macOS or Linux, or the drive letter printed on Windows. Press **Ctrl+C** to unmount.
 
 Run `freesync --help` or `freesync drive --help` to see the available commands.
+
+## Contributing
+
+Follow the [installation steps](#installation) to build FreeSync from source. Before opening a pull request, run `go test ./...` for Go changes or `npm --prefix web run build` for dashboard changes after installing the web dependencies. For native mount changes, include the platform you tested on.
+
+When [reporting a bug](https://github.com/devchux/freesync/issues/new), include your OS, storage backend, steps to reproduce, and whether the issue occurs in the dashboard or on a mounted drive.
