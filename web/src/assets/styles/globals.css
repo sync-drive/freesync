@@ -143,9 +143,12 @@
 
 @layer components {
   .dashboard-shell {
+    @apply min-h-screen bg-background p-2 text-foreground;
+  }
+
+  :root:not(.dark) .dashboard-shell {
     --background: oklch(0.97 0 0);
     --destructive: oklch(0.28 0 0);
-    @apply min-h-screen bg-background p-2 text-foreground;
   }
 
   .dashboard-sidebar {
