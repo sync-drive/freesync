@@ -1,7 +1,8 @@
 [CmdletBinding()]
 param(
     [string]$Binary,
-    [switch]$InstallOnly
+    [switch]$InstallOnly,
+    [string]$ReleaseUrl = 'https://github.com/sync-drive/freesync/releases/latest/download'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -9,24 +10,46 @@ $ErrorActionPreference = 'Stop'
 if ([Environment]::OSVersion.Platform -ne [PlatformID]::Win32NT) {
     throw 'This installer requires Windows. On macOS or Linux, use install.sh.'
 }
+$downloadedBinary = $null
+if (-not $Binary -and $PSScriptRoot) {
+    $localBinary = Join-Path $PSScriptRoot 'freesync.exe'
+    if (Test-Path -LiteralPath $localBinary -PathType Leaf) {
+        $Binary = $localBinary
+    }
+}
 if (-not $Binary) {
-    $Binary = Join-Path $PSScriptRoot 'freesync.exe'
-    if (-not (Test-Path -LiteralPath $Binary -PathType Leaf)) {
-        $architecture = $env:PROCESSOR_ARCHITEW6432
-        if (-not $architecture) {
-            $architecture = $env:PROCESSOR_ARCHITECTURE
+    $architecture = $env:PROCESSOR_ARCHITEW6432
+    if (-not $architecture) {
+        $architecture = $env:PROCESSOR_ARCHITECTURE
+    }
+    $architecture = switch ($architecture) {
+        'AMD64' { 'amd64' }
+        'ARM64' { 'arm64' }
+        default { throw 'Release downloads support Windows x64 and ARM64. Pass -Binary FILE for another architecture.' }
+    }
+    $asset = "freesync-windows-$architecture.exe"
+    $downloadedBinary = Join-Path ([IO.Path]::GetTempPath()) ($asset + '-' + [Guid]::NewGuid().ToString('N'))
+    $checksumFile = $downloadedBinary + '.sha256'
+    try {
+        Invoke-WebRequest -UseBasicParsing -Uri "$ReleaseUrl/$asset.sha256" -OutFile $checksumFile
+        $expectedHash = ((Get-Content -LiteralPath $checksumFile -Raw) -split '\s+')[0].ToLowerInvariant()
+        if ($expectedHash -notmatch '^[0-9a-f]{64}$') {
+            throw "The checksum published for $asset is invalid."
         }
-        $architecture = switch ($architecture) {
-            'AMD64' { 'amd64' }
-            'ARM64' { 'arm64' }
-            'x86'   { '386' }
-            default { throw 'Pass -Binary FILE for this Windows architecture.' }
+        Invoke-WebRequest -UseBasicParsing -Uri "$ReleaseUrl/$asset" -OutFile $downloadedBinary
+        $actualHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $downloadedBinary).Hash.ToLowerInvariant()
+        if ($actualHash -ne $expectedHash) {
+            throw "SHA-256 checksum verification failed for $asset."
         }
-        $Binary = Join-Path $PSScriptRoot "freesync-windows-$architecture.exe"
+        $Binary = $downloadedBinary
+    } finally {
+        if (Test-Path -LiteralPath $checksumFile) {
+            Remove-Item -LiteralPath $checksumFile
+        }
     }
 }
 if (-not (Test-Path -LiteralPath $Binary -PathType Leaf)) {
-    throw "Cannot find '$Binary'. Put a matching FreeSync Windows build beside install.ps1 or pass -Binary FILE."
+    throw "Cannot find '$Binary'. Pass a readable FreeSync Windows binary with -Binary FILE."
 }
 
 $binDir = Join-Path $env:LOCALAPPDATA 'FreeSync\bin'
@@ -51,6 +74,9 @@ try {
 } finally {
     if (Test-Path -LiteralPath $staged) {
         Remove-Item -LiteralPath $staged
+    }
+    if ($downloadedBinary -and (Test-Path -LiteralPath $downloadedBinary)) {
+        Remove-Item -LiteralPath $downloadedBinary
     }
 }
 
