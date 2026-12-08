@@ -184,3 +184,20 @@ func TestMultipartResumeUsesVerifiedPart(t *testing.T) {
 		t.Fatalf("part was sent %d times", puts.Load())
 	}
 }
+
+func TestS3R2BucketEndpoint(t *testing.T) {
+	for _, tc := range []struct{ endpoint, want string }{
+		{"https://account.r2.cloudflarestorage.com/bucket/", "https://account.r2.cloudflarestorage.com"},
+		{"https://account.eu.r2.cloudflarestorage.com/bucket", "https://account.eu.r2.cloudflarestorage.com"},
+		{"https://storage.example.com/bucket", "https://storage.example.com/bucket"},
+	} {
+		store, err := NewS3(t.Context(), "bucket", tc.endpoint, "auto",
+			aws.Credentials{AccessKeyID: "test", SecretAccessKey: "test"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := aws.ToString(store.client.Options().BaseEndpoint); got != tc.want {
+			t.Errorf("base endpoint for %s = %s, want %s", tc.endpoint, got, tc.want)
+		}
+	}
+}

@@ -45,8 +45,11 @@ type S3StorageConfig struct {
 }
 
 type AzureBlobStorageConfig struct {
-	ServiceURL string
-	Container  string
+	AccountName   string `json:"accountName,omitempty"`
+	ServiceURL    string
+	Container     string
+	AccountKey    string `json:"accountKey,omitempty"`
+	CredentialRef string `json:"credentialRef,omitempty"`
 }
 
 type SFTPStorageConfig struct {
@@ -58,9 +61,10 @@ type SFTPStorageConfig struct {
 }
 
 type CloudinaryStorageConfig struct {
-	CloudName string `json:"cloudName"`
-	APIKey    string `json:"apiKey"`
-	APISecret string `json:"apiSecret"`
+	CredentialRef string `json:"credentialRef,omitempty"`
+	CloudName     string `json:"cloudName"`
+	APIKey        string `json:"apiKey"`
+	APISecret     string `json:"apiSecret"`
 }
 
 type storageBackend interface {
@@ -99,7 +103,12 @@ func NewStorage(ctx context.Context, cfg StorageConfig) (*Storage, error) {
 		}
 		backend = client
 	case StorageAzureBlob:
-		backend, err = storage.NewAzureBlob(cfg.AzureBlob.ServiceURL, cfg.AzureBlob.Container)
+		azure := cfg.AzureBlob
+		if azure.AccountKey != "" {
+			backend, err = storage.NewAzureBlobWithAccountKey(azure.ServiceURL, azure.Container, azure.AccountName, azure.AccountKey)
+		} else {
+			backend, err = storage.NewAzureBlob(azure.ServiceURL, azure.Container)
+		}
 	case StorageSFTP:
 		sftp := cfg.SFTP
 		backend, err = storage.NewSFTP(sftp.Address, sftp.User, sftp.Root, sftp.KnownHostsFile, sftp.Signer)

@@ -39,9 +39,37 @@ func (cfg *StorageSettings) LoadS3Credentials() error {
 
 func (cfg StorageSettings) SaveWithStorageCredentials(save func(StorageSettings) error) error {
 	if cfg.Provider != service.StorageS3 {
-		cfg.S3.AccessKeyID = ""
-		cfg.S3.SecretAccessKey = ""
-		cfg.S3.SessionToken = ""
+		cfg.S3 = service.S3StorageConfig{}
+	}
+	if cfg.Provider != service.StorageAzureBlob {
+		cfg.AzureBlob = service.AzureBlobStorageConfig{}
+	}
+	if cfg.Provider != service.StorageCloudinary {
+		cfg.Cloudinary = nil
+	}
+	switch cfg.Provider {
+	case service.StorageAzureBlob:
+		if cfg.AzureBlob.AccountKey == "" {
+			return save(cfg)
+		}
+		return saveProviderSecret("FreeSync Azure", cfg.AzureBlob.AccountKey, func(ref string) error {
+			cfg.AzureBlob.AccountKey = ""
+			cfg.AzureBlob.CredentialRef = ref
+			return save(cfg)
+		})
+	case service.StorageCloudinary:
+		if cfg.Cloudinary == nil || cfg.Cloudinary.APISecret == "" {
+			return save(cfg)
+		}
+		return saveProviderSecret("FreeSync Cloudinary", cfg.Cloudinary.APISecret, func(ref string) error {
+			cloud := *cfg.Cloudinary
+			cloud.APISecret = ""
+			cloud.CredentialRef = ref
+			cfg.Cloudinary = &cloud
+			return save(cfg)
+		})
+	}
+	if cfg.Provider != service.StorageS3 {
 		return save(cfg)
 	}
 	if cfg.S3.AccessKeyID == "" && cfg.S3.SecretAccessKey == "" && cfg.S3.SessionToken == "" {
@@ -69,4 +97,57 @@ func (cfg StorageSettings) SaveWithStorageCredentials(save func(StorageSettings)
 		return errors.Join(err, keyring.Delete(storageKeyringService, ref))
 	}
 	return nil
+}
+
+func saveProviderSecret(serviceName, secret string, save func(string) error) error {
+	var id [16]byte
+	rand.Read(id[:])
+	ref := hex.EncodeToString(id[:])
+	if err := keyring.Set(serviceName, ref, secret); err != nil {
+		return fmt.Errorf("save credentials in the system credential store: %w", err)
+	}
+	if err := save(ref); err != nil {
+		return errors.Join(err, keyring.Delete(serviceName, ref))
+	}
+	return nil
+}
+
+func (cfg *StorageSettings) LoadProviderCredentials() error {
+	switch cfg.Provider {
+	case service.StorageAzureBlob:
+		if cfg.AzureBlob.CredentialRef != "" {
+			key, err := keyring.Get("FreeSync Azure", cfg.AzureBlob.CredentialRef)
+			cfg.AzureBlob.AccountKey = key
+			return err
+		}
+	case service.StorageCloudinary:
+		if cfg.Cloudinary != nil && cfg.Cloudinary.CredentialRef != "" {
+			secret, err := keyring.Get("FreeSync Cloudinary", cfg.Cloudinary.CredentialRef)
+			cfg.Cloudinary.APISecret = secret
+			return err
+		}
+	}
+	return cfg.LoadS3Credentials()
+}
+
+func (cfg StorageSettings) DeleteStorageCredentials() error {
+	var serviceName, ref string
+	switch cfg.Provider {
+	case service.StorageS3:
+		serviceName, ref = storageKeyringService, cfg.S3.CredentialRef
+	case service.StorageAzureBlob:
+		serviceName, ref = "FreeSync Azure", cfg.AzureBlob.CredentialRef
+	case service.StorageCloudinary:
+		if cfg.Cloudinary != nil {
+			serviceName, ref = "FreeSync Cloudinary", cfg.Cloudinary.CredentialRef
+		}
+	}
+	if ref == "" {
+		return nil
+	}
+	err := keyring.Delete(serviceName, ref)
+	if errors.Is(err, keyring.ErrNotFound) {
+		return nil
+	}
+	return err
 }

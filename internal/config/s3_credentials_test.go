@@ -49,3 +49,30 @@ func TestSaveS3Credentials(t *testing.T) {
 		t.Fatalf("expected the unpublished credential to be removed, got %v", err)
 	}
 }
+
+func TestAzureAccountKeyLifecycle(t *testing.T) {
+	keyring.MockInit()
+	cfg := StorageSettings{StorageConfig: service.StorageConfig{
+		Provider:  service.StorageAzureBlob,
+		AzureBlob: service.AzureBlobStorageConfig{AccountName: "account", AccountKey: "secret"},
+	}}
+	var saved StorageSettings
+	if err := cfg.SaveWithStorageCredentials(func(settings StorageSettings) error {
+		saved = settings
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if saved.AzureBlob.AccountKey != "" || saved.AzureBlob.CredentialRef == "" {
+		t.Fatal("saved settings must contain a reference and no account key")
+	}
+	if err := saved.LoadProviderCredentials(); err != nil || saved.AzureBlob.AccountKey != "secret" {
+		t.Fatalf("could not load key: %v", err)
+	}
+	if err := saved.DeleteStorageCredentials(); err != nil {
+		t.Fatal(err)
+	}
+	if err := saved.LoadProviderCredentials(); !errors.Is(err, keyring.ErrNotFound) {
+		t.Fatalf("expected deleted key, got %v", err)
+	}
+}

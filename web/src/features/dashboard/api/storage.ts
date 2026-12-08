@@ -10,7 +10,7 @@ type ConnectionInput = { settings: Settings; passphrase: string };
 async function submitSettings<T>(
   action: "connections" | "mount",
   connection:
-    | (ConnectionInput & { name: string })
+    | (ConnectionInput & { name: string; replaceId?: string })
     | { connectionId: string; passphrase: string; writable: boolean },
 ) {
   try {
@@ -18,6 +18,8 @@ async function submitSettings<T>(
     return data;
   } catch (error) {
     const status = isAxiosError(error) ? error.response?.status : undefined;
+    const detail = isAxiosError<{ message?: string }>(error) ? error.response?.data?.message : undefined;
+    if (detail) throw new Error(detail);
     if (status === 409)
       throw new Error(
         action === "connections"
@@ -57,8 +59,8 @@ export async function loadConnections(signal: AbortSignal) {
   return data;
 }
 
-export function saveConnection(connection: ConnectionInput & { name: string }) {
-  return submitSettings<void>("connections", connection);
+export function saveConnection(connection: ConnectionInput & { name: string; replaceId?: string }) {
+  return submitSettings<{ id: string; message?: string }>("connections", connection);
 }
 
 export function mountStorage(connection: {
@@ -67,4 +69,14 @@ export function mountStorage(connection: {
   writable: boolean;
 }) {
   return submitSettings<void>("mount", connection);
+}
+
+export async function disconnectStorage(id: string) {
+  try {
+    const { data } = await api.delete<{ message?: string }>(`${DIRECT_API}/connections/${encodeURIComponent(id)}`);
+    return data?.message;
+  } catch (error) {
+    const message = isAxiosError<{ message?: string }>(error) ? error.response?.data?.message : undefined;
+    throw new Error(message || "Couldn’t disconnect storage. Try again.");
+  }
 }

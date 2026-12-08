@@ -19,7 +19,7 @@ import (
 	"github.com/devchux/freesync/internal/storage"
 )
 
-const driveUsage = "Usage: freesync drive [setup | mount | list | serve | signup | create | invite | accept | revoke | export | backup | backup-token | restore] [flags]"
+const driveUsage = "Usage: freesync drive [setup | disconnect | mount | list | serve | signup | create | invite | accept | revoke | export | backup | backup-token | restore] [flags]"
 
 type driveConnection struct {
 	Backend string `json:"backend"`
@@ -44,6 +44,11 @@ func runDrive(args []string) error {
 		return errors.New(driveUsage)
 	}
 	switch args[0] {
+	case "disconnect":
+		if len(args) != 1 {
+			return errors.New("Usage: freesync drive disconnect")
+		}
+		return disconnectStorage()
 	case "mount":
 		return runDriveMount(args[1:])
 	case "list":
@@ -54,6 +59,7 @@ func runDrive(args []string) error {
 		var cfg driveConnection
 		flags := flag.NewFlagSet("drive setup", flag.ContinueOnError)
 		cfg.bind(flags, "direct")
+		conditionalMoves := flags.Bool("conditional-copy-moves", false, "Enable conditional server-side moves on a compatible custom S3 endpoint")
 		if err := flags.Parse(args[1:]); err != nil {
 			if errors.Is(err, flag.ErrHelp) {
 				return nil
@@ -69,7 +75,13 @@ func runDrive(args []string) error {
 		}
 		switch cfg.Backend {
 		case "direct":
-			if err := configureProvider(); err != nil {
+			var moves *bool
+			flags.Visit(func(f *flag.Flag) {
+				if f.Name == "conditional-copy-moves" {
+					moves = conditionalMoves
+				}
+			})
+			if err := configureProvider(moves); err != nil {
 				return err
 			}
 			cfg = driveConnection{Backend: "direct"}

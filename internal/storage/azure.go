@@ -30,12 +30,36 @@ type AzureBlob struct {
 
 // NewAzureBlob uses the default Azure credential chain for the account's HTTPS service URL.
 func NewAzureBlob(serviceURL, container string) (*AzureBlob, error) {
+	return newAzureBlob(serviceURL, container, "", "")
+}
+
+// NewAzureBlobWithAccountKey signs requests with an Azure storage account key.
+func NewAzureBlobWithAccountKey(serviceURL, container, accountName, accountKey string) (*AzureBlob, error) {
+	if accountName == "" || accountKey == "" {
+		return nil, errors.New("Azure storage account name and key are required")
+	}
+	return newAzureBlob(serviceURL, container, accountName, accountKey)
+}
+
+func newAzureBlob(serviceURL, container, accountName, accountKey string) (*AzureBlob, error) {
 	if strings.TrimSpace(container) == "" {
 		return nil, errors.New("Azure Blob container is required")
 	}
 	endpoint, err := url.Parse(serviceURL)
 	if err != nil || endpoint.Scheme != "https" || endpoint.Hostname() == "" || endpoint.User != nil || endpoint.RawQuery != "" || endpoint.Fragment != "" {
 		return nil, errors.New("Azure Blob service URL must be an HTTPS endpoint without credentials, query parameters, or a fragment")
+	}
+
+	if accountKey != "" {
+		key, err := azblob.NewSharedKeyCredential(accountName, accountKey)
+		if err != nil {
+			return nil, errors.New("invalid Azure storage account key")
+		}
+		client, err := azblob.NewClientWithSharedKeyCredential(serviceURL, key, nil)
+		if err != nil {
+			return nil, err
+		}
+		return &AzureBlob{client: client, container: container}, nil
 	}
 
 	credential, err := azidentity.NewDefaultAzureCredential(nil)

@@ -141,3 +141,37 @@ func (d *dashboardStorage) openSavedStorage(ctx context.Context, id, passphrase 
 	}
 	return store, config.StorageCachePath(d.dir, cfg.StorageConfig), nil
 }
+
+func (d *dashboardStorage) disconnect(w http.ResponseWriter, r *http.Request) {
+	if !localMutation(w, r) {
+		return
+	}
+	id := r.PathValue("connection")
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.done != nil && (d.status.ConnectionID == id || id == "default") {
+		dashboardJSON(w, http.StatusConflict, map[string]string{"message": "Unmount this drive before disconnecting storage."})
+		return
+	}
+	saved, err := readDashboardConnection(d.dir, id)
+	if errors.Is(err, os.ErrNotExist) {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	if err == nil {
+		path := filepath.Join(d.dir, "storage.json")
+		if id != "default" {
+			path = filepath.Join(d.dir, "connections", id+".json")
+		}
+		err = os.Remove(path)
+	}
+	if err != nil {
+		dashboardJSON(w, http.StatusInternalServerError, map[string]string{"message": "Couldn’t remove the saved connection. Check local settings permissions and retry."})
+		return
+	}
+	if err := saved.Settings.DeleteStorageCredentials(); err != nil {
+		dashboardJSON(w, http.StatusOK, map[string]string{"message": "Storage disconnected. Remove its saved credentials from your system credential store."})
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
