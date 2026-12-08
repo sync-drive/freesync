@@ -32,14 +32,14 @@ export async function updateDrive(drive: string, action: "create" | "invite" | "
   await api.post(driveURL(drive, action), undefined, { params });
 }
 
-export type DriveMember = { id: string; email: string; fullName: string; pending: boolean; writable: boolean };
+type DriveMember = { id: string; email: string; fullName: string; pending: boolean; writable: boolean };
 
 export async function loadMembers(drive: string, signal: AbortSignal) {
   const { data } = await api.get<DriveMember[] | null>(driveURL(drive, "members"), { signal });
   return data ?? [];
 }
 
-export type DriveInviteLink = { email: string; writable: boolean };
+type DriveInviteLink = { email: string; writable: boolean };
 
 export async function loadInviteLinks(drive: string, signal: AbortSignal) {
   const { data } = await api.get<DriveInviteLink[]>(driveURL(drive, "invite-links"), { signal });
@@ -59,7 +59,7 @@ export async function claimInviteLink(drive: string, token: string) {
   await api.post(driveURL(drive, "claim-invite"), { token });
 }
 
-export type ManagedObject = { Key: string; Size: number; Created?: string; LastModified?: string };
+type ManagedObject = { Key: string; Size: number; Created?: string; LastModified?: string };
 type ManagedDirectoryPage = { Objects: ManagedObject[]; Next: string };
 
 export async function loadManagedInventory(drive: string, signal: AbortSignal, prefix?: string) {

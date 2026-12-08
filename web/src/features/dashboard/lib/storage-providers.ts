@@ -1,6 +1,6 @@
 export type Provider = "s3" | "azure-blob" | "sftp" | "cloudinary";
 
-export type S3Service = "aws" | "r2" | "custom";
+type S3Service = "aws" | "r2" | "custom";
 
 export type StorageFieldName =
   | "account"
