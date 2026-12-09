@@ -1,5 +1,6 @@
+import { disconnectStorage } from "../api/storage";
 import { Copy, Ellipsis, FolderOpen, HardDrive, Unplug, X } from "lucide-react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { flushSync } from "react-dom";
@@ -38,6 +39,7 @@ import { storageFilesURL } from "@/utils/urls";
 import type { SavedConnection } from "../types";
 import { useMountStatus, useStopMount } from "../hooks/mount";
 import { StorageItemsDialog, storageActions, type StorageAction } from "./add-storage-items";
+import { DirectStorageSetup } from "./setup";
 import { MountConnection } from "./mount";
 
 export function ConnectionMounts({
@@ -46,6 +48,17 @@ export function ConnectionMounts({
   connections: SavedConnection[];
 }) {
   const queryClient = useQueryClient();
+  const [editTarget, setEditTarget] = useState<SavedConnection | null>(null);
+  const [disconnectTarget, setDisconnectTarget] = useState<SavedConnection | null>(null);
+  const disconnect = useMutation({
+    mutationFn: disconnectStorage,
+    onSuccess: async (message, id) => {
+      setDisconnectTarget(null);
+      queryClient.removeQueries({ queryKey: [...QUERY_KEYS.browse, id] });
+      await queryClient.invalidateQueries({ queryKey: QUERY_KEYS.connections });
+      toast.add({ title: "Storage disconnected", description: message });
+    },
+  });
   const [storageAction, setStorageAction] = useState<{ connection: SavedConnection; mode: StorageAction }>();
   const dialog = useRef<HTMLDialogElement>(null);
   const activeAction = useRef<SavedConnection | null>(null);
@@ -252,6 +265,34 @@ export function ConnectionMounts({
                                 : mounted ? "Unmount" : "Mount"}
                             </Button>
                           )}
+                          <Separator />
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            className="justify-start"
+                            aria-haspopup="dialog"
+                            onClick={() => {
+                              flushSync(() => setOpenPopover(null));
+                              trigger.current?.focus();
+                              setEditTarget(connection);
+                            }}
+                          >
+                            Update connection
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            className="justify-start text-destructive"
+                            aria-haspopup="dialog"
+                            onClick={() => {
+                              flushSync(() => setOpenPopover(null));
+                              trigger.current?.focus();
+                              disconnect.reset();
+                              setDisconnectTarget(connection);
+                            }}
+                          >
+                            Disconnect
+                          </Button>
                         </PopoverContent>
                       )}
                     </Popover>
@@ -271,6 +312,47 @@ export function ConnectionMounts({
           onAdded={() => queryClient.invalidateQueries({ queryKey: [...QUERY_KEYS.browse, storageAction.connection.id] })}
         />
       )}
+
+      <AlertDialog open={Boolean(editTarget)} onOpenChange={(open) => { if (!open) setEditTarget(null); }}>
+        <AlertDialogContent className="max-h-[90dvh] overflow-auto">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Update {editTarget?.name}</AlertDialogTitle>
+            <AlertDialogDescription>Enter the connection settings and credentials.</AlertDialogDescription>
+          </AlertDialogHeader>
+          {editTarget && <DirectStorageSetup connection={editTarget} onSaved={(id) => {
+            setEditTarget(null);
+            void queryClient.invalidateQueries({ queryKey: [...QUERY_KEYS.browse, id] });
+          }} />}
+          <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel></AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={Boolean(disconnectTarget)}
+        onOpenChange={(open) => {
+          if (!open && !disconnect.isPending) setDisconnectTarget(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Disconnect {disconnectTarget?.name}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This removes the saved connection from FreeSync. Your files stay with your storage provider.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {disconnect.error && <p role="alert" className="text-sm text-destructive">{disconnect.error.message}</p>}
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={disconnect.isPending}>Cancel</AlertDialogCancel>
+            <Button
+              variant="destructive"
+              disabled={disconnect.isPending}
+              onClick={() => disconnectTarget && disconnect.mutate(disconnectTarget.id)}
+            >
+              {disconnect.isPending ? "Disconnecting…" : "Disconnect"}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AlertDialog
         open={Boolean(unmountConnection)}

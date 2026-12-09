@@ -36,6 +36,10 @@ func StorageCachePath(configDir string, cfg service.StorageConfig) string {
 	switch cfg.Provider {
 	case service.StorageS3:
 		identity += "\x00" + cfg.S3.Region + "\x00" + cfg.S3.AccessKeyID + "\x00" + cfg.S3.CredentialRef + "\x00" + os.Getenv("AWS_PROFILE")
+	case service.StorageAzureBlob:
+		if cfg.AzureBlob.CredentialRef != "" {
+			identity += "\x00" + cfg.AzureBlob.CredentialRef
+		}
 	case service.StorageSFTP:
 		identity += "\x00" + cfg.SFTP.Address + "\x00" + cfg.SFTP.User + "\x00" + cfg.SFTP.Root
 	case service.StorageCloudinary:
@@ -77,7 +81,7 @@ func LoadStorageSettings(path string) (StorageSettings, error) {
 }
 
 func LoadStorageCredentials(cfg StorageSettings) (StorageSettings, error) {
-	if err := cfg.LoadS3Credentials(); err != nil {
+	if err := cfg.LoadProviderCredentials(); err != nil {
 		return cfg, err
 	}
 	return LoadStorageSignerWithPassphrase(cfg, nil, true)

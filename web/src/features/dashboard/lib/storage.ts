@@ -33,20 +33,25 @@ export function readStorageSettings(provider: Provider, data: StorageSetupValues
   switch (provider) {
     case "s3":
       return {
-        provider,
+        provider: "s3" as const,
         s3: {
           bucket: get("bucket"),
-          endpoint: get("endpoint"),
-          region: get("region"),
+          endpoint: data.s3Service === "aws" ? "" : get("endpoint"),
+          region: data.s3Service === "r2" ? "auto" : get("region"),
           accessKeyId: get("accessKeyId"),
           secretAccessKey: get("secretAccessKey"),
-          sessionToken: get("sessionToken"),
+          sessionToken: data.temporary ? get("sessionToken") : "",
         },
       };
     case "azure-blob":
       return {
         provider,
-        azureBlob: { serviceURL: get("url"), container: get("container") },
+        azureBlob: {
+          accountName: get("account"),
+          serviceURL: get("url") || `https://${get("account")}.blob.core.windows.net`,
+          container: get("container"),
+          accountKey: data.azureAuth === "key" ? get("accountKey") : "",
+        },
       };
     case "sftp":
       return {

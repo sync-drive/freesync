@@ -35,6 +35,11 @@ func NewS3(ctx context.Context, bucket, endpoint, region string, keys aws.Creden
 			u.Hostname() == "" || u.User != nil || u.ForceQuery || u.RawQuery != "" || strings.Contains(endpoint, "#") {
 			return nil, errors.New("S3 endpoint must be an HTTP or HTTPS URL without credentials, a query, or a fragment")
 		}
+		// R2 bucket URLs may include the bucket, which the SDK adds in path-style requests.
+		if strings.HasSuffix(strings.ToLower(u.Hostname()), ".r2.cloudflarestorage.com") && u.Path == "/"+bucket {
+			u.Path, u.RawPath = "", ""
+			endpoint = u.String()
+		}
 	}
 	cfg := aws.Config{Region: strings.TrimSpace(region)}
 	if keys.HasKeys() {

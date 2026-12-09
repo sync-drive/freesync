@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"mime"
-	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -13,7 +12,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/aws/smithy-go"
 	"github.com/devchux/freesync/internal/config"
 	"github.com/devchux/freesync/internal/httpapi"
 	"github.com/devchux/freesync/internal/service"
@@ -56,6 +54,7 @@ func (d *dashboardStorage) setup(w http.ResponseWriter, r *http.Request, action 
 		return
 	}
 	var input struct {
+		ReplaceID    string                 `json:"replaceId"`
 		Name         string                 `json:"name"`
 		ConnectionID string                 `json:"connectionId"`
 		Settings     config.StorageSettings `json:"settings"`
@@ -73,35 +72,17 @@ func (d *dashboardStorage) setup(w http.ResponseWriter, r *http.Request, action 
 	save := action == saveConnection
 	if save {
 		input.Name = strings.TrimSpace(input.Name)
-		if input.Name == "" || len([]rune(input.Name)) > 80 || strings.EqualFold(input.Name, "Default connection") {
+		if input.ReplaceID == "" && (input.Name == "" || len([]rune(input.Name)) > 80 || strings.EqualFold(input.Name, "Default connection")) {
 			w.WriteHeader(http.StatusBadRequest)
 			return
 		}
 	}
-	if input.Settings.S3.CredentialRef != "" {
+	if input.ReplaceID != "" && !save {
 		w.WriteHeader(http.StatusBadRequest)
 		return
 	}
-	if input.ConnectionID != "" {
-		if !mount {
-			w.WriteHeader(http.StatusBadRequest)
-			return
-		}
-		saved, err := readDashboardConnection(d.dir, input.ConnectionID)
-		if err != nil {
-			if errors.Is(err, os.ErrNotExist) {
-				w.WriteHeader(http.StatusNotFound)
-			} else {
-				w.WriteHeader(http.StatusInternalServerError)
-			}
-			return
-		}
-		input.Settings = saved.Settings
-	}
-	passphrase := []byte(input.Passphrase)
-	defer clear(passphrase)
-	cfg, err := prepareDashboardStorage(input.Settings, passphrase)
-	if err != nil {
+	if input.Settings.S3.CredentialRef != "" || input.Settings.AzureBlob.CredentialRef != "" ||
+		(input.Settings.Cloudinary != nil && input.Settings.Cloudinary.CredentialRef != "") {
 		w.WriteHeader(http.StatusBadRequest)
 		return
 	}
@@ -124,6 +105,30 @@ func (d *dashboardStorage) setup(w http.ResponseWriter, r *http.Request, action 
 		}
 	}()
 
+	if input.ConnectionID != "" {
+		if !mount {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		saved, err := readDashboardConnection(d.dir, input.ConnectionID)
+		if err != nil {
+			if errors.Is(err, os.ErrNotExist) {
+				w.WriteHeader(http.StatusNotFound)
+			} else {
+				w.WriteHeader(http.StatusInternalServerError)
+			}
+			return
+		}
+		input.Settings = saved.Settings
+	}
+	passphrase := []byte(input.Passphrase)
+	defer clear(passphrase)
+	cfg, err := prepareDashboardStorage(input.Settings, passphrase)
+	if err != nil {
+		dashboardJSON(w, http.StatusUnprocessableEntity, map[string]string{"message": service.StorageConnectionMessage(input.Settings.Provider, err)})
+		return
+	}
+
 	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
 	defer cancel()
 	if mountCtx != nil {
@@ -135,27 +140,59 @@ func (d *dashboardStorage) setup(w http.ResponseWriter, r *http.Request, action 
 		_, err = store.ReadDir(ctx, "")
 	}
 	if ctx.Err() != nil {
-		w.WriteHeader(http.StatusRequestTimeout)
+		dashboardJSON(w, http.StatusRequestTimeout, map[string]string{"message": "The connection timed out. Check the provider address and network connection."})
 		return
 	}
 	if err != nil {
-		if cfg.Provider == service.StorageS3 {
-			dashboardJSON(w, http.StatusUnprocessableEntity, map[string]string{"message": s3ConnectionMessage(err)})
-		} else {
-			w.WriteHeader(http.StatusUnprocessableEntity)
-		}
+		dashboardJSON(w, http.StatusUnprocessableEntity, map[string]string{"message": service.StorageConnectionMessage(cfg.Provider, err)})
 		return
 	}
 	if save {
+		d.mu.Lock()
+		defer d.mu.Unlock()
+		id := connectionID(input.Name)
+		var previous savedDashboardConnection
+		if input.ReplaceID != "" {
+			id = input.ReplaceID
+			previous, err = readDashboardConnection(d.dir, id)
+			if err != nil {
+				w.WriteHeader(http.StatusNotFound)
+				return
+			}
+			if previous.Settings.Provider != cfg.Provider {
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			if cfg.Provider == service.StorageS3 && cfg.S3.Endpoint == previous.Settings.S3.Endpoint {
+				cfg.S3.ConditionalCopyMoves = previous.Settings.S3.ConditionalCopyMoves
+			}
+			if d.done != nil && (d.status.ConnectionID == id || id == "default") {
+				dashboardJSON(w, http.StatusConflict, map[string]string{"message": "Unmount this drive before updating credentials."})
+				return
+			}
+		}
 		err := cfg.SaveWithStorageCredentials(func(saved config.StorageSettings) error {
-			return saveDashboardConnection(d.dir, savedDashboardConnection{input.Name, saved})
+			switch id {
+			case input.ReplaceID:
+				if id == "default" {
+					return config.WriteSettings(filepath.Join(d.dir, "storage.json"), saved)
+				}
+				return config.WriteSettings(filepath.Join(d.dir, "connections", id+".json"), savedDashboardConnection{previous.Name, saved})
+			default:
+				return saveDashboardConnection(d.dir, savedDashboardConnection{input.Name, saved})
+			}
 		})
+
 		if errors.Is(err, os.ErrExist) {
 			w.WriteHeader(http.StatusConflict)
 		} else if err != nil {
 			w.WriteHeader(http.StatusInternalServerError)
 		} else {
-			w.WriteHeader(http.StatusCreated)
+			result := map[string]string{"id": id}
+			if err := previous.Settings.DeleteStorageCredentials(); err != nil {
+				result["message"] = "Remove the previous credentials from your system credential store."
+			}
+			dashboardJSON(w, http.StatusCreated, result)
 		}
 		return
 	}
@@ -206,7 +243,7 @@ func (d *dashboardStorage) setup(w http.ResponseWriter, r *http.Request, action 
 }
 
 func prepareDashboardStorage(cfg config.StorageSettings, passphrase []byte) (config.StorageSettings, error) {
-	if err := cfg.LoadS3Credentials(); err != nil {
+	if err := cfg.LoadProviderCredentials(); err != nil {
 		return cfg, err
 	}
 	if cfg.Provider != service.StorageSFTP {
@@ -228,30 +265,4 @@ func prepareDashboardStorage(cfg config.StorageSettings, passphrase []byte) (con
 		return cfg, err
 	}
 	return config.LoadStorageSignerWithPassphrase(cfg, passphrase, false)
-}
-
-func s3ConnectionMessage(err error) string {
-	if errors.Is(err, context.DeadlineExceeded) {
-		return "The S3 endpoint timed out. Check the endpoint URL and network connection."
-	}
-	var apiError smithy.APIError
-	if errors.As(err, &apiError) {
-		switch apiError.ErrorCode() {
-		case "NoSuchBucket", "NotFound":
-			return "The S3 provider couldn’t find the bucket. Check the bucket name and endpoint."
-		case "AccessDenied", "Forbidden":
-			return "The S3 provider denied access. Check that the access key has permission to list this bucket."
-		case "InvalidAccessKeyId", "InvalidToken", "ExpiredToken":
-			return "The S3 provider rejected the credentials. Check the access key ID and any session token."
-		case "SignatureDoesNotMatch", "AuthorizationHeaderMalformed":
-			return "The S3 provider rejected the request signature. Check the secret access key, signing region, and endpoint."
-		case "PermanentRedirect", "IncorrectEndpoint":
-			return "The S3 provider expects a different endpoint. Check the endpoint and signing region for this bucket."
-		}
-	}
-	var networkError net.Error
-	if errors.As(err, &networkError) {
-		return "FreeSync couldn’t reach the S3 endpoint. Check the URL and network connection."
-	}
-	return "Couldn’t list the S3 bucket. Check the endpoint, bucket name, signing region, and access keys."
 }

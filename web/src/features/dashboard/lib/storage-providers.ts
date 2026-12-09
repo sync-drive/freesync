@@ -1,6 +1,10 @@
 export type Provider = "s3" | "azure-blob" | "sftp" | "cloudinary";
 
+type S3Service = "aws" | "r2" | "custom";
+
 export type StorageFieldName =
+  | "account"
+  | "accountKey"
   | "bucket"
   | "endpoint"
   | "region"
@@ -18,7 +22,7 @@ export type StorageFieldName =
   | "cloud"
   | "apiKey"
   | "secret";
-export type StorageSetupValues = { provider: Provider | ""; name: string } & Partial<
+export type StorageSetupValues = { provider: Provider | ""; name: string; s3Service?: S3Service; azureAuth?: string; temporary?: boolean } & Partial<
   Record<StorageFieldName, string>
 >;
 export type StorageProviderField = {
@@ -38,11 +42,10 @@ export const STORAGE_PROVIDERS: Record<
     hint: "Use the access keys issued by your storage provider. FreeSync saves them in your system credential store.",
     fields: [
       { name: "bucket", label: "Bucket name" },
-      { name: "endpoint", label: "Endpoint URL", type: "url", optional: true },
+      { name: "endpoint", label: "Endpoint URL", type: "url" },
       {
         name: "region",
         label: "Signing region",
-        placeholder: "auto for Cloudflare R2",
       },
       { name: "accessKeyId", label: "Access key ID" },
       { name: "secretAccessKey", label: "Secret access key", type: "password" },
@@ -51,7 +54,6 @@ export const STORAGE_PROVIDERS: Record<
         label: "Session token (temporary credentials only)",
         type: "password",
         optional: true,
-        placeholder: "Leave blank for standard access keys",
       },
     ],
   },
@@ -59,7 +61,9 @@ export const STORAGE_PROVIDERS: Record<
     label: "Azure Blob Storage",
     hint: "Uses the Azure credentials available to FreeSync on this computer.",
     fields: [
-      { name: "url", label: "Storage account URL", type: "url" },
+      { name: "account", label: "Storage account name" },
+      { name: "url", label: "Custom storage account URL", type: "url", optional: true },
+      { name: "accountKey", label: "Storage account key", type: "password" },
       { name: "container", label: "Container name" },
     ],
   },
@@ -67,7 +71,7 @@ export const STORAGE_PROVIDERS: Record<
     label: "SFTP",
     hint: "Use a local SSH private key and a known hosts file. If your key has a passphrase, you’ll enter it again when mounting.",
     fields: [
-      { name: "address", label: "Server address (host:port)" },
+      { name: "address", label: "Server hostname or address" },
       { name: "user", label: "SSH username" },
       { name: "root", label: "Remote directory" },
       { name: "key", label: "Private key file path" },
@@ -79,19 +83,24 @@ export const STORAGE_PROVIDERS: Record<
       },
       {
         name: "hosts",
-        label: "Known hosts file path",
-        placeholder: "~/.ssh/known_hosts",
+        label: "Known hosts file path (defaults to your SSH known hosts)",
         optional: true,
       },
     ],
   },
   cloudinary: {
     label: "Cloudinary",
-    hint: "Use the API credentials for your Cloudinary product environment.",
+    hint: "Use the API credentials for one Cloudinary product environment. Mounts are read-only.",
     fields: [
       { name: "cloud", label: "Cloud name" },
       { name: "apiKey", label: "API key" },
       { name: "secret", label: "API secret", type: "password" },
     ],
   },
+};
+
+export const S3_SERVICES: Record<S3Service, string> = {
+  aws: "Amazon S3",
+  r2: "Cloudflare R2",
+  custom: "Other S3-compatible storage",
 };

@@ -77,6 +77,8 @@ freesync drive mount
 
 In PowerShell, use `.\freesync.exe` in place of `freesync`. Open `~/FreeSync` on macOS or Linux, or the drive letter printed on Windows. Press **Ctrl+C** to unmount.
 
+To remove the CLI’s saved direct storage connection, unmount the drive and run `freesync drive disconnect`. In the dashboard, open the connection’s actions under **Storage** and choose **Disconnect**.
+
 Run `freesync --help` or `freesync drive --help` to see the available commands.
 
 ## Contributing

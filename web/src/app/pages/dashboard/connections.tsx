@@ -1,7 +1,7 @@
 import { Plus } from "lucide-react";
 import { ROUTES } from "@/utils/constants";
 import { ArrowLeft } from "lucide-react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { buttonVariants } from "@/components/ui/button";
 import { StatusMessage } from "@/components/ui/status";
 import type { SavedConnection } from "@/features/dashboard/types";
@@ -38,7 +38,6 @@ export function StorageConnectionsPage({
 }
 
 export function AddStorageConnectionPage() {
-  const navigate = useNavigate();
 
   return (
     <section className="grid w-full max-w-2xl gap-5">
@@ -55,9 +54,7 @@ export function AddStorageConnectionPage() {
       <header className="dashboard-heading">
         <h1>Add a storage connection</h1>
       </header>
-      <ConnectionForm
-        onSaved={() => void navigate(ROUTES.storage, { replace: true })}
-      />
+      <ConnectionForm />
     </section>
   );
 }

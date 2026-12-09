@@ -29,6 +29,9 @@ type SFTP struct {
 // NewSFTP configures a VPS endpoint (host:port) with public key authentication
 // and host verification against an OpenSSH known_hosts file.
 func NewSFTP(address, user, root, knownHostsFile string, signer ssh.Signer) (*SFTP, error) {
+	if address != "" && (!strings.Contains(address, ":") || net.ParseIP(strings.Trim(address, "[]")) != nil) {
+		address = net.JoinHostPort(strings.Trim(address, "[]"), "22")
+	}
 	host, port, err := net.SplitHostPort(address)
 	if err != nil || host == "" || port == "" {
 		return nil, errors.New("SFTP address must be host:port")
