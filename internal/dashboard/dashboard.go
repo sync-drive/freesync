@@ -10,6 +10,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"syscall"
+	"time"
 
 	"github.com/devchux/freesync/internal/config"
 	"github.com/devchux/freesync/internal/drive"
@@ -73,6 +74,15 @@ func localServices(ctx context.Context, dir string) (*dashboardStorage, *localHo
 	return storage, host
 }
 
+// The server's fixed write deadline starts before the upload body is read
+// and does not reset as downloads progress. Keep it for ordinary API calls.
+func transferHandler(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		_ = http.NewResponseController(w).SetWriteDeadline(time.Time{})
+		next(w, r)
+	}
+}
+
 func localRoutes(storage *dashboardStorage, host *localHost) http.Handler {
 	api := route.Direct(route.DirectHandlers{
 		Provider:       storage.provider,
@@ -83,11 +93,11 @@ func localRoutes(storage *dashboardStorage, host *localHost) http.Handler {
 		MountStatus:    storage.mountStatus,
 		Browse:         storage.browse,
 		PreviewFile:    storage.previewFile,
-		UploadFile:     storage.uploadFile,
+		UploadFile:     transferHandler(storage.uploadFile),
 		CreateFolder:   storage.createFolder,
 		DeleteEntry:    storage.deleteEntry,
 		CreateTransfer: storage.createTransfer,
-		ServeTransfer:  storage.serveTransfer,
+		ServeTransfer:  transferHandler(storage.serveTransfer),
 	})
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/direct/catalog", storage.catalog)
@@ -95,7 +105,7 @@ func localRoutes(storage *dashboardStorage, host *localHost) http.Handler {
 	mux.HandleFunc("DELETE /api/direct/connections/{connection}", storage.disconnect)
 	mux.HandleFunc("POST /api/direct/connections/{connection}/inventory", storage.connectionInventory)
 	mux.HandleFunc("GET /api/local/activity", storage.activity)
-	mux.HandleFunc("GET /api/local/activity/drafts/{id}", storage.downloadRecoveredDraft)
+	mux.HandleFunc("GET /api/local/activity/drafts/{id}", transferHandler(storage.downloadRecoveredDraft))
 	mux.HandleFunc("POST /api/local/activity", storage.startActivity)
 	mux.HandleFunc("POST /api/local/activity/{id}/{action}", storage.changeActivity)
 	mux.Handle("/", api)
